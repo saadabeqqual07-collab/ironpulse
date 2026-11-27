@@ -1,69 +1,452 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Exercise,
+  ExerciseProgression,
+  FoodEntry,
+  NutritionGoals,
+  WeightEntry,
+  WorkoutSession,
+  WorkoutTemplate,
+} from '@/types/fitness';
+import { loadFitnessData, saveFitnessData } from '@/lib/storage';
+import { SummaryView } from '@/components/SummaryView';
+import { WorkoutLoggerView } from '@/components/WorkoutLoggerView';
+import { NutritionAndWeightView } from '@/components/NutritionAndWeightView';
+import { ExerciseAnalyticsView } from '@/components/ExerciseAnalyticsView';
+import { WorkoutHistoryLog } from '@/components/WorkoutHistoryLog';
+import { Activity, Dumbbell, Utensils, TrendingUp } from 'lucide-react';
+
+type TabKey = 'summary' | 'workout' | 'fuel' | 'exercises';
+type IronPulseData = ReturnType<typeof loadFitnessData>;
+
+function parseTimestamp(dateStr: string): number {
+  const parsed = new Date(dateStr).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function computeProgressions(data: IronPulseData): ExerciseProgression[] {
+  const now = Date.now();
+  const oneWeekAgo = now - 7 * 24 * 60 * 60 * 1000;
+  const oneMonthAgo = now - 30 * 24 * 60 * 60 * 1000;
+
+  const safeExercises = Array.isArray(data.exercises) ? data.exercises : [];
+  const safeSessions = Array.isArray(data.sessions) ? data.sessions : [];
+
+  return safeExercises.map((exercise) => {
+    const sessionEntries: {
+      sessionId: string;
+      date: number;
+      maxWeight: number;
+      totalReps: number;
+      totalVolume: number;
+      bestSetText: string;
+    }[] = [];
+
+    for (const session of safeSessions) {
+      const sTime = parseTimestamp(session.date);
+      const sessionExercises = Array.isArray(session.exercises)
+        ? session.exercises
+        : [];
+      for (const logged of sessionExercises) {
+        if (logged.exerciseId === exercise.id) {
+          const sets = Array.isArray(logged.sets) ? logged.sets : [];
+          let maxWeight = 0;
+          let totalReps = 0;
+          let totalVolume = 0;
+          let bestSetText = '—';
+
+          for (const set of sets) {
+            const w = Number(set.weight) || 0;
+            const r = Number(set.reps) || 0;
+            totalReps += r;
+            totalVolume += w * r;
+            if (w >= maxWeight) {
+              maxWeight = w;
+              bestSetText = `${w} kg × ${r}`;
+            }
+          }
+
+          if (sets.length > 0) {
+            sessionEntries.push({
+              sessionId: session.id,
+              date: sTime,
+              maxWeight,
+              totalReps,
+              totalVolume,
+              bestSetText,
+            });
+          }
+        }
+      }
+    }
+
+    const sortedEntries = [...sessionEntries].sort((a, b) => a.date - b.date);
+
+    const latest = sortedEntries[sortedEntries.length - 1];
+    const latestWeight = latest ? latest.maxWeight : 0;
+
+    const priorWeekEntries = sortedEntries.filter((e) => e.date < oneWeekAgo);
+    const baselineWeek =
+      priorWeekEntries[priorWeekEntries.length - 1]?.maxWeight ?? latestWeight;
+
+    const priorMonthEntries = sortedEntries.filter((e) => e.date < oneMonthAgo);
+    const baselineMonth =
+      priorMonthEntries[priorMonthEntries.length - 1]?.maxWeight ?? latestWeight;
+
+    const weeklyDeltaKg = latest
+      ? Number((latestWeight - baselineWeek).toFixed(1))
+      : 0;
+    const monthlyDeltaKg = latest
+      ? Number((latestWeight - baselineMonth).toFixed(1))
+      : 0;
+
+    const history = sortedEntries.map((e, idx) => {
+      const shortDate = new Date(e.date).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+      return {
+        id: `${exercise.id}-${e.sessionId}-${idx}`,
+        date: e.date ? new Date(e.date).toISOString() : '',
+        shortDate,
+        weight: e.maxWeight,
+        maxWeight: e.maxWeight,
+        reps: e.totalReps,
+        totalVolume: e.totalVolume,
+        bestSetText: e.bestSetText,
+        sessionIndex: idx + 1,
+      };
+    });
+
+    const allTimePR = sortedEntries.reduce(
+      (max, item) => Math.max(max, item.maxWeight),
+      0
+    );
+
+    return {
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      muscleGroup: exercise.muscleGroup,
+      latestWeight,
+      allTimePR,
+      weeklyDeltaKg,
+      monthlyDeltaKg,
+      history,
+    } as unknown as ExerciseProgression;
+  });
+}
+
+export default function HomePage() {
+  const [data, setData] = useState<IronPulseData | null>(null);
+  const [activeTab, setActiveTab] = useState<TabKey>('summary');
+  const [showWorkoutLog, setShowWorkoutLog] = useState<boolean>(false);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    setData(loadFitnessData());
+  }, []);
+
+  useEffect(() => {
+    if (data) {
+      saveFitnessData(data);
+    }
+  }, [data]);
+
+  const sortedWeights = useMemo(() => {
+    if (!data || !Array.isArray(data.weights)) return [];
+    return [...data.weights].sort(
+      (a, b) => parseTimestamp(a.date) - parseTimestamp(b.date)
+    );
+  }, [data]);
+
+  const progressions = useMemo(
+    () => (data ? computeProgressions(data) : []),
+    [data]
+  );
+
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-black text-white flex items-center justify-center text-sm text-[#8E8E93]">
+        Loading IronPulse...
+      </div>
+    );
+  }
+
+  const handleSaveSession = (session: WorkoutSession) => {
+    setData((prev: IronPulseData | null) =>
+      prev
+        ? {
+            ...prev,
+            sessions: [
+              ...(Array.isArray(prev.sessions) ? prev.sessions : []),
+              session,
+            ],
+          }
+        : prev
+    );
+    setShowWorkoutLog(false);
+    setActiveTab('summary');
+  };
+
+  const handleAddTemplate = (template: WorkoutTemplate) => {
+    setData((prev: IronPulseData | null) =>
+      prev
+        ? {
+            ...prev,
+            templates: [
+              ...(Array.isArray(prev.templates) ? prev.templates : []),
+              template,
+            ],
+          }
+        : prev
+    );
+  };
+
+  const handleAddExercise = (exercise: Exercise) => {
+    setData((prev: IronPulseData | null) =>
+      prev
+        ? {
+            ...prev,
+            exercises: [
+              ...(Array.isArray(prev.exercises) ? prev.exercises : []),
+              exercise,
+            ],
+          }
+        : prev
+    );
+  };
+
+  const handleAddFood = (entry: FoodEntry) => {
+    setData((prev: IronPulseData | null) =>
+      prev
+        ? {
+            ...prev,
+            foodEntries: [
+              ...(Array.isArray(prev.foodEntries) ? prev.foodEntries : []),
+              entry,
+            ],
+          }
+        : prev
+    );
+  };
+
+  const handleDeleteFood = (id: string) => {
+    setData((prev: IronPulseData | null) =>
+      prev
+        ? {
+            ...prev,
+            foodEntries: (Array.isArray(prev.foodEntries)
+              ? prev.foodEntries
+              : []
+            ).filter((item) => item.id !== id),
+          }
+        : prev
+    );
+  };
+
+  const handleAddWeight = (entry: WeightEntry) => {
+    setData((prev: IronPulseData | null) =>
+      prev
+        ? {
+            ...prev,
+            weights: [
+              ...(Array.isArray(prev.weights) ? prev.weights : []),
+              entry,
+            ],
+          }
+        : prev
+    );
+  };
+
+  const handleUpdateGoals = (goals: NutritionGoals) => {
+    setData((prev: IronPulseData | null) =>
+      prev ? { ...prev, goals } : prev
+    );
+  };
+
+  const handleExportAllData = () => {
+    const payload = {
+      app: 'IronPulse',
+      exportedAt: new Date().toISOString(),
+      data,
+    };
+    const jsonString = JSON.stringify(payload, null, 2);
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ironpulse-backup-${stamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportAllData = (
+    rawJson: string
+  ): { ok: boolean; message: string } => {
+    try {
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      const candidate =
+        parsed && typeof parsed.data === 'object' && parsed.data !== null
+          ? (parsed.data as Record<string, unknown>)
+          : parsed;
+
+      if (!candidate || typeof candidate !== 'object') {
+        return { ok: false, message: 'Invalid backup JSON structure.' };
+      }
+
+      const nextData = {
+        ...data,
+        ...candidate,
+        sessions: Array.isArray(candidate.sessions)
+          ? candidate.sessions
+          : data.sessions,
+        exercises: Array.isArray(candidate.exercises)
+          ? candidate.exercises
+          : data.exercises,
+        templates: Array.isArray(candidate.templates)
+          ? candidate.templates
+          : data.templates,
+        foodEntries: Array.isArray(candidate.foodEntries)
+          ? candidate.foodEntries
+          : data.foodEntries,
+        weights: Array.isArray(candidate.weights)
+          ? candidate.weights
+          : data.weights,
+        goals:
+          candidate.goals && typeof candidate.goals === 'object'
+            ? { ...data.goals, ...candidate.goals }
+            : data.goals,
+      } as IronPulseData;
+
+      setData(nextData);
+      saveFitnessData(nextData);
+      return { ok: true, message: 'Restored all data from backup JSON.' };
+    } catch {
+      return { ok: false, message: 'Could not parse JSON file.' };
+    }
+  };
+
+  const tabs: { key: TabKey; label: string; icon: typeof Activity }[] = [
+    { key: 'summary', label: 'Summary', icon: Activity },
+    { key: 'workout', label: 'Workout', icon: Dumbbell },
+    { key: 'fuel', label: 'Fuel & Wt', icon: Utensils },
+    { key: 'exercises', label: 'Exercises', icon: TrendingUp },
+  ];
+
+  const SummaryComponent = SummaryView as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
+  const WorkoutComponent = WorkoutLoggerView as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
+  const FuelComponent = NutritionAndWeightView as unknown as React.ComponentType<
+    Record<string, unknown>
+  >;
+  const AnalyticsComponent =
+    ExerciseAnalyticsView as unknown as React.ComponentType<
+      Record<string, unknown>
+    >;
+  const HistoryLogComponent =
+    WorkoutHistoryLog as unknown as React.ComponentType<
+      Record<string, unknown>
+    >;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-black text-white">
+      <div className="max-w-md mx-auto px-4 pt-2">
+        {activeTab === 'summary' && showWorkoutLog && (
+          <HistoryLogComponent
+            sessions={data.sessions ?? []}
+            exercises={data.exercises ?? []}
+            onBack={() => setShowWorkoutLog(false)}
+            onExportData={handleExportAllData}
+            onImportData={handleImportAllData}
+          />
+        )}
+
+        {activeTab === 'summary' && !showWorkoutLog && (
+          <SummaryComponent
+            progressions={progressions}
+            sessions={data.sessions ?? []}
+            foodEntries={data.foodEntries ?? []}
+            goals={data.goals}
+            weights={sortedWeights}
+            onSelectExercise={(id: string) => {
+              setSelectedExerciseId(id);
+              setActiveTab('exercises');
+            }}
+            onOpenNutrition={() => {
+              setShowWorkoutLog(false);
+              setActiveTab('fuel');
+            }}
+            onOpenWorkoutLog={() => setShowWorkoutLog(true)}
+            onExportData={handleExportAllData}
+          />
+        )}
+
+        {activeTab === 'workout' && (
+          <WorkoutComponent
+            exercises={data.exercises ?? []}
+            templates={data.templates ?? []}
+            sessions={data.sessions ?? []}
+            onSaveSession={handleSaveSession}
+            onAddTemplate={handleAddTemplate}
+            onAddExercise={handleAddExercise}
+          />
+        )}
+
+        {activeTab === 'fuel' && (
+          <FuelComponent
+            foodEntries={data.foodEntries ?? []}
+            goals={data.goals}
+            weights={sortedWeights}
+            onAddFood={handleAddFood}
+            onDeleteFood={handleDeleteFood}
+            onAddWeight={handleAddWeight}
+            onUpdateGoals={handleUpdateGoals}
+          />
+        )}
+          {activeTab === 'exercises' && (
+          <ExerciseAnalyticsView
+            progressions={progressions}
+            selectedExerciseId={selectedExerciseId}
+            onSelectExercise={setSelectedExerciseId}
+            onAddExercise={handleAddExercise}
+          />
+        )}    
+      </div>
+
+      {/* Bottom Tab Bar */}
+      <nav className="fixed bottom-0 inset-x-0 bg-[#141416]/95 backdrop-blur-md border-t border-[#2C2C2E] z-40">
+        <div className="max-w-md mx-auto grid grid-cols-4 py-2">
+          {tabs.map(({ key, label, icon: Icon }) => {
+            const active = activeTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setShowWorkoutLog(false);
+                  setActiveTab(key);
+                }}
+                className={`flex flex-col items-center justify-center py-1 gap-1 text-[11px] font-medium transition ${
+                  active ? 'text-[#FA114F]' : 'text-[#8E8E93]'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </nav>
+    </main>
   );
 }
