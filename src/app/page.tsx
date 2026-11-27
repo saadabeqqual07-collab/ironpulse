@@ -17,7 +17,7 @@ import { WorkoutLoggerView } from '@/components/WorkoutLoggerView';
 import { NutritionAndWeightView } from '@/components/NutritionAndWeightView';
 import { ExerciseAnalyticsView } from '@/components/ExerciseAnalyticsView';
 import { WorkoutHistoryLog } from '@/components/WorkoutHistoryLog';
-import { Activity, Dumbbell, Utensils, TrendingUp } from 'lucide-react';
+import { LayoutGrid, Dumbbell, UtensilsCrossed, TrendingUp } from 'lucide-react';
 
 type TabKey = 'summary' | 'workout' | 'fuel' | 'exercises';
 type IronPulseData = ReturnType<typeof loadFitnessData>;
@@ -340,10 +340,10 @@ export default function HomePage() {
     }
   };
 
-  const tabs: { key: TabKey; label: string; icon: typeof Activity }[] = [
-    { key: 'summary', label: 'Summary', icon: Activity },
+  const tabs: { key: TabKey; label: string; icon: typeof LayoutGrid }[] = [
+    { key: 'summary', label: 'Summary', icon: LayoutGrid },
     { key: 'workout', label: 'Workout', icon: Dumbbell },
-    { key: 'fuel', label: 'Fuel & Wt', icon: Utensils },
+    { key: 'fuel', label: 'Fuel & Wt', icon: UtensilsCrossed },
     { key: 'exercises', label: 'Exercises', icon: TrendingUp },
   ];
 
@@ -430,8 +430,11 @@ export default function HomePage() {
       </div>
 
       {/* Bottom Tab Bar */}
-      <nav className="fixed bottom-0 inset-x-0 bg-[#141416]/95 backdrop-blur-md border-t border-[#2C2C2E] z-40">
-        <div className="max-w-md mx-auto grid grid-cols-4 py-2">
+      <nav
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 6px)' }}
+        className="fixed bottom-0 inset-x-0 bg-[#141416]/95 backdrop-blur-md border-t border-[#2C2C2E] z-40"
+      >
+        <div className="max-w-md mx-auto grid grid-cols-4 pt-2">
           {tabs.map(({ key, label, icon: Icon }) => {
             const active = activeTab === key;
             return (
@@ -446,7 +449,10 @@ export default function HomePage() {
                   active ? 'text-[#FA114F]' : 'text-[#8E8E93]'
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon
+                  className="w-5 h-5"
+                  strokeWidth={active ? 2.4 : 2}
+                />
                 <span>{label}</span>
               </button>
             );
