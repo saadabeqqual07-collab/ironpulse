@@ -7,14 +7,6 @@ import {
   WorkoutSession,
   WorkoutTemplate,
 } from '@/types/fitness';
-import {
-  DEFAULT_EXERCISES,
-  DEFAULT_GOALS,
-  DEFAULT_TEMPLATES,
-  generateSeedFood,
-  generateSeedSessions,
-  generateSeedWeights,
-} from './seedData';
 
 const KEYS = {
   EXERCISES: 'ironpulse_v2_exercises',
@@ -35,72 +27,77 @@ export interface FitnessStoreData {
   weights: WeightEntry[];
 }
 
+export const DEFAULT_GOALS: NutritionGoals = {
+  calories: 2000,
+  protein: 170,
+  carbs: 290,
+  fat: 75,
+} as NutritionGoals;
+
+export const EMPTY_FITNESS_DATA: FitnessStoreData = {
+  exercises: [],
+  templates: [],
+  sessions: [],
+  foodEntries: [],
+  goals: DEFAULT_GOALS,
+  weights: [],
+};
+
 export function loadFitnessData(): FitnessStoreData {
   if (typeof window === 'undefined') {
     return {
-      exercises: DEFAULT_EXERCISES,
-      templates: DEFAULT_TEMPLATES,
-      sessions: [],
-      foodEntries: [],
-      goals: DEFAULT_GOALS,
-      weights: [],
+      ...EMPTY_FITNESS_DATA,
+      goals: { ...DEFAULT_GOALS },
     };
   }
 
   if (!localStorage.getItem(KEYS.INIT)) {
-    const seeded: FitnessStoreData = {
-      exercises: DEFAULT_EXERCISES,
-      templates: DEFAULT_TEMPLATES,
-      sessions: generateSeedSessions(),
-      foodEntries: generateSeedFood(),
-      goals: DEFAULT_GOALS,
-      weights: generateSeedWeights(),
+    const fresh: FitnessStoreData = {
+      ...EMPTY_FITNESS_DATA,
+      goals: { ...DEFAULT_GOALS },
     };
-    saveFitnessData(seeded);
+    saveFitnessData(fresh);
     localStorage.setItem(KEYS.INIT, 'true');
-    return seeded;
+    return fresh;
   }
 
   try {
     return {
-      exercises: JSON.parse(localStorage.getItem(KEYS.EXERCISES) || 'null') ?? DEFAULT_EXERCISES,
-      templates: JSON.parse(localStorage.getItem(KEYS.TEMPLATES) || 'null') ?? DEFAULT_TEMPLATES,
-      sessions: JSON.parse(localStorage.getItem(KEYS.SESSIONS) || 'null') ?? [],
-      foodEntries: JSON.parse(localStorage.getItem(KEYS.FOOD) || 'null') ?? [],
-      goals: JSON.parse(localStorage.getItem(KEYS.GOALS) || 'null') ?? DEFAULT_GOALS,
-      weights: JSON.parse(localStorage.getItem(KEYS.WEIGHTS) || 'null') ?? [],
+      exercises: JSON.parse(localStorage.getItem(KEYS.EXERCISES) || '[]') ?? [],
+      templates: JSON.parse(localStorage.getItem(KEYS.TEMPLATES) || '[]') ?? [],
+      sessions: JSON.parse(localStorage.getItem(KEYS.SESSIONS) || '[]') ?? [],
+      foodEntries: JSON.parse(localStorage.getItem(KEYS.FOOD) || '[]') ?? [],
+      goals: JSON.parse(localStorage.getItem(KEYS.GOALS) || 'null') ?? {
+        ...DEFAULT_GOALS,
+      },
+      weights: JSON.parse(localStorage.getItem(KEYS.WEIGHTS) || '[]') ?? [],
     };
   } catch {
     return {
-      exercises: DEFAULT_EXERCISES,
-      templates: DEFAULT_TEMPLATES,
-      sessions: [],
-      foodEntries: [],
-      goals: DEFAULT_GOALS,
-      weights: [],
+      ...EMPTY_FITNESS_DATA,
+      goals: { ...DEFAULT_GOALS },
     };
   }
 }
 
 export function saveFitnessData(data: FitnessStoreData): void {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(KEYS.EXERCISES, JSON.stringify(data.exercises));
-  localStorage.setItem(KEYS.TEMPLATES, JSON.stringify(data.templates));
-  localStorage.setItem(KEYS.SESSIONS, JSON.stringify(data.sessions));
-  localStorage.setItem(KEYS.FOOD, JSON.stringify(data.foodEntries));
-  localStorage.setItem(KEYS.GOALS, JSON.stringify(data.goals));
-  localStorage.setItem(KEYS.WEIGHTS, JSON.stringify(data.weights));
+  localStorage.setItem(KEYS.EXERCISES, JSON.stringify(data.exercises ?? []));
+  localStorage.setItem(KEYS.TEMPLATES, JSON.stringify(data.templates ?? []));
+  localStorage.setItem(KEYS.SESSIONS, JSON.stringify(data.sessions ?? []));
+  localStorage.setItem(KEYS.FOOD, JSON.stringify(data.foodEntries ?? []));
+  localStorage.setItem(KEYS.GOALS, JSON.stringify(data.goals ?? DEFAULT_GOALS));
+  localStorage.setItem(KEYS.WEIGHTS, JSON.stringify(data.weights ?? []));
 }
 
-export function restoreSeedData(): FitnessStoreData {
-  const seeded: FitnessStoreData = {
-    exercises: DEFAULT_EXERCISES,
-    templates: DEFAULT_TEMPLATES,
-    sessions: generateSeedSessions(),
-    foodEntries: generateSeedFood(),
-    goals: DEFAULT_GOALS,
-    weights: generateSeedWeights(),
+export function resetFitnessData(): FitnessStoreData {
+  const clean: FitnessStoreData = {
+    ...EMPTY_FITNESS_DATA,
+    goals: { ...DEFAULT_GOALS },
   };
-  saveFitnessData(seeded);
-  return seeded;
+  if (typeof window !== 'undefined') {
+    saveFitnessData(clean);
+    localStorage.setItem(KEYS.INIT, 'true');
+  }
+  return clean;
 }

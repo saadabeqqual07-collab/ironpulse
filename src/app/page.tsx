@@ -1,5 +1,6 @@
 'use client';
 
+import { ResetCacheSetting } from '@/components/ResetCacheSetting';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Exercise,
@@ -268,6 +269,12 @@ export default function HomePage() {
     );
   };
 
+  const handleResetComplete = () => {
+    setData(null);
+    setSelectedExerciseId(null);
+    setShowWorkoutLog(false);
+  };
+
   const handleExportAllData = () => {
     const payload = {
       app: 'IronPulse',
@@ -349,10 +356,6 @@ export default function HomePage() {
   const FuelComponent = NutritionAndWeightView as unknown as React.ComponentType<
     Record<string, unknown>
   >;
-  const AnalyticsComponent =
-    ExerciseAnalyticsView as unknown as React.ComponentType<
-      Record<string, unknown>
-    >;
   const HistoryLogComponent =
     WorkoutHistoryLog as unknown as React.ComponentType<
       Record<string, unknown>
@@ -360,7 +363,7 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-black text-white">
-      <div className="max-w-md mx-auto px-4 pt-2">
+      <div className="max-w-md mx-auto px-4 pt-2 pb-28 space-y-6">
         {activeTab === 'summary' && showWorkoutLog && (
           <HistoryLogComponent
             sessions={data.sessions ?? []}
@@ -413,14 +416,17 @@ export default function HomePage() {
             onUpdateGoals={handleUpdateGoals}
           />
         )}
-          {activeTab === 'exercises' && (
+
+        {activeTab === 'exercises' && (
           <ExerciseAnalyticsView
             progressions={progressions}
             selectedExerciseId={selectedExerciseId}
             onSelectExercise={setSelectedExerciseId}
             onAddExercise={handleAddExercise}
           />
-        )}    
+        )}
+
+        <ResetCacheSetting onResetComplete={handleResetComplete} />
       </div>
 
       {/* Bottom Tab Bar */}
