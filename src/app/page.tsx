@@ -432,12 +432,13 @@ export default function HomePage() {
         <ResetCacheSetting onResetComplete={handleResetComplete} />
       </div>
 
-      {/* Raised Bottom Tab Bar */}
+      {/* Floating Pill Bottom Tab Bar */}
       <nav
+        aria-label="Primary Navigation"
         style={{ bottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}
-        className="fixed left-3 right-3 z-40 rounded-2xl bg-[#141416]/95 backdrop-blur-md border border-[#2C2C2E] shadow-xl"
+        className="fixed left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-md rounded-full bg-[#161618]/95 backdrop-blur-xl border border-white/10 p-1.5 shadow-2xl"
       >
-        <div className="max-w-md mx-auto grid grid-cols-4 py-2">
+        <div className="grid grid-cols-4 items-center gap-1">
           {tabs.map(({ key, label, icon: Icon }) => {
             const active = activeTab === key;
             return (
@@ -448,8 +449,10 @@ export default function HomePage() {
                   setShowWorkoutLog(false);
                   setActiveTab(key);
                 }}
-                className={`flex flex-col items-center justify-center py-1 gap-1 text-[11px] font-medium transition ${
-                  active ? 'text-[#FA114F]' : 'text-[#8E8E93]'
+                className={`flex flex-col items-center justify-center py-2 px-2 rounded-full gap-1 text-[11px] font-medium transition ${
+                  active
+                    ? 'bg-[#2A2A2E] text-[#FA114F]'
+                    : 'text-[#8E8E93] hover:text-white'
                 }`}
               >
                 <Icon
