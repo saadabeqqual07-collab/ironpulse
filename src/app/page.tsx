@@ -363,7 +363,10 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-black text-white">
-      <div className="max-w-md mx-auto px-4 pt-2 pb-28 space-y-6">
+      <div
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 112px)' }}
+        className="max-w-md mx-auto px-4 pt-2 space-y-6"
+      >
         {activeTab === 'summary' && showWorkoutLog && (
           <HistoryLogComponent
             sessions={data.sessions ?? []}
@@ -429,12 +432,12 @@ export default function HomePage() {
         <ResetCacheSetting onResetComplete={handleResetComplete} />
       </div>
 
-      {/* Bottom Tab Bar */}
+      {/* Raised Bottom Tab Bar */}
       <nav
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 6px)' }}
-        className="fixed bottom-0 inset-x-0 bg-[#141416]/95 backdrop-blur-md border-t border-[#2C2C2E] z-40"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}
+        className="fixed left-3 right-3 z-40 rounded-2xl bg-[#141416]/95 backdrop-blur-md border border-[#2C2C2E] shadow-xl"
       >
-        <div className="max-w-md mx-auto grid grid-cols-4 pt-2">
+        <div className="max-w-md mx-auto grid grid-cols-4 py-2">
           {tabs.map(({ key, label, icon: Icon }) => {
             const active = activeTab === key;
             return (
