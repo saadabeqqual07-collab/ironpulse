@@ -363,10 +363,7 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-black text-white">
-      <div
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 104px)' }}
-        className="max-w-md mx-auto px-4 pt-2 space-y-6"
-      >
+      <div className="max-w-md mx-auto px-4 pt-2 pb-28 space-y-6">
         {activeTab === 'summary' && showWorkoutLog && (
           <HistoryLogComponent
             sessions={data.sessions ?? []}
@@ -432,13 +429,9 @@ export default function HomePage() {
         <ResetCacheSetting onResetComplete={handleResetComplete} />
       </div>
 
-      {/* Floating Pill Bottom Tab Bar */}
-      <nav
-        aria-label="Primary Navigation"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}
-        className="fixed left-1/2 -translate-x-1/2 z-40 w-[calc(100%-28px)] max-w-md rounded-full bg-[#1C1C1E]/95 backdrop-blur-md border border-white/10 p-1.5 shadow-2xl"
-      >
-        <div className="grid grid-cols-4 items-center gap-1">
+      {/* Bottom Tab Bar */}
+      <nav className="fixed bottom-0 inset-x-0 bg-[#141416]/95 backdrop-blur-md border-t border-[#2C2C2E] z-40">
+        <div className="max-w-md mx-auto grid grid-cols-4 py-2">
           {tabs.map(({ key, label, icon: Icon }) => {
             const active = activeTab === key;
             return (
@@ -449,14 +442,12 @@ export default function HomePage() {
                   setShowWorkoutLog(false);
                   setActiveTab(key);
                 }}
-                className={`flex flex-col items-center justify-center py-2 px-1.5 rounded-full gap-1 text-[11px] font-semibold transition ${
-                  active
-                    ? 'bg-[#2C2C2E] text-[#FA114F]'
-                    : 'text-[#8E8E93] hover:text-white'
+                className={`flex flex-col items-center justify-center py-1 gap-1 text-[11px] font-medium transition ${
+                  active ? 'text-[#FA114F]' : 'text-[#8E8E93]'
                 }`}
               >
-                <Icon className="w-4 h-4 stroke-[2.2]" />
-                <span className="truncate">{label}</span>
+                <Icon className="w-5 h-5" />
+                <span>{label}</span>
               </button>
             );
           })}
