@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: 'IronPulse',
   description: 'Progressive overload, workout, nutrition, and weight tracker.',
   applicationName: 'IronPulse',
+  manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
